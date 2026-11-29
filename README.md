@@ -47,8 +47,8 @@ Ou com Docker: `docker build -t forja . && docker run -p 8080:8080 forja`.
 | `DB_USER`, `DB_PASSWORD` | Credenciais do banco |
 | `PORT` | Porta HTTP (padrão 8080) |
 | `ALLOW_SIGNUP` | `true` libera novos cadastros. Por padrão só o primeiro cadastro é aceito |
-| `ANTHROPIC_API_KEY` ou `GEMINI_API_KEY` | Chave do serviço de IA usado no diário alimentar. Sem chave, o registro é manual |
-| `AI_MODEL` | Opcional: troca o modelo padrão (`claude-sonnet-5-5` ou `gemini-2.5-flash`) |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY` ou `ANTHROPIC_API_KEY` | Chave do serviço de IA usado no diário alimentar (basta uma). Sem chave, o registro é manual |
+| `AI_MODEL` | Opcional: fixa um modelo específico em vez da lista padrão de cada provedor |
 | `FORJA_SEED` | JSON opcional com `profile` e `measurements` aplicados ao primeiro cadastro |
 
 ## Privacidade do diário alimentar

@@ -20,7 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Reconhecimento de alimentos por foto ou por descricao em texto, usando um modelo de IA com visao.
- * Provedores: Anthropic (ANTHROPIC_API_KEY) ou Google Gemini (GEMINI_API_KEY). O modelo pode ser trocado por AI_MODEL.
+ * Provedores: Google Gemini (GEMINI_API_KEY), OpenAI (OPENAI_API_KEY) ou Anthropic (ANTHROPIC_API_KEY).
+ * Cada provedor tem uma lista de modelos tentados em ordem; AI_MODEL fixa um modelo especifico.
  * Sem chave configurada, o diario continua funcionando com registro manual.
  */
 @Service
@@ -29,6 +30,8 @@ public class VisionService {
     private String anthropicKey;
     @Value("${GEMINI_API_KEY:}")
     private String geminiKey;
+    @Value("${OPENAI_API_KEY:}")
+    private String openaiKey;
     @Value("${AI_PROVIDER:}")
     private String forcedProvider;
     @Value("${AI_MODEL:}")
@@ -47,19 +50,25 @@ public class VisionService {
 
     private String provider() {
         if (forcedProvider != null && !forcedProvider.isBlank()) return forcedProvider.trim().toLowerCase();
-        if (anthropicKey != null && !anthropicKey.isBlank()) return "anthropic";
         if (geminiKey != null && !geminiKey.isBlank()) return "gemini";
+        if (openaiKey != null && !openaiKey.isBlank()) return "openai";
+        if (anthropicKey != null && !anthropicKey.isBlank()) return "anthropic";
         return "";
     }
 
-    private String model() {
-        if (forcedModel != null && !forcedModel.isBlank()) return forcedModel.trim();
-        return "gemini".equals(provider()) ? "gemini-2.5-flash" : "claude-sonnet-5-5";
+    /** Modelos tentados em ordem. Se um nao existir mais ou estiver sem cota, o proximo e usado. */
+    private List<String> models() {
+        if (forcedModel != null && !forcedModel.isBlank()) return List.of(forcedModel.trim());
+        return switch (provider()) {
+            case "gemini" -> List.of("gemini-3.6-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite");
+            case "openai" -> List.of("gpt-4.1-mini", "gpt-4o-mini");
+            default -> List.of("claude-sonnet-5-5");
+        };
     }
 
     public Status status() {
         String p = provider();
-        return new Status(!p.isEmpty(), p.isEmpty() ? null : p, p.isEmpty() ? null : model());
+        return new Status(!p.isEmpty(), p.isEmpty() ? null : p, p.isEmpty() ? null : models().get(0));
     }
 
     /**
@@ -80,6 +89,7 @@ public class VisionService {
             answer = switch (provider) {
                 case "anthropic" -> callAnthropic(prompt, hasImage ? imageBase64 : null, mediaType);
                 case "gemini" -> callGemini(prompt, hasImage ? imageBase64 : null, mediaType);
+                case "openai" -> callOpenAi(prompt, hasImage ? imageBase64 : null, mediaType);
                 case "fake" -> FAKE_ANSWER;
                 default -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Provedor de IA desconhecido: " + provider);
             };
@@ -127,17 +137,15 @@ public class VisionService {
             content.add(Map.of("type", "image", "source", source));
         }
         content.add(Map.of("type", "text", "text", prompt));
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", model());
-        body.put("max_tokens", 2000);
-        body.put("messages", List.of(Map.of("role", "user", "content", content)));
-        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages"))
-                .timeout(Duration.ofSeconds(90))
-                .header("x-api-key", anthropicKey)
-                .header("anthropic-version", "2023-06-01")
-                .header("content-type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
-        JsonNode root = send(req);
+        JsonNode root = sendWithFallback(model -> {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", model);
+            body.put("max_tokens", 2000);
+            body.put("messages", List.of(Map.of("role", "user", "content", content)));
+            return HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages"))
+                    .header("x-api-key", anthropicKey).header("anthropic-version", "2023-06-01").header("content-type", "application/json")
+                    .timeout(Duration.ofSeconds(90)).POST(HttpRequest.BodyPublishers.ofString(json(body))).build();
+        });
         StringBuilder text = new StringBuilder();
         for (JsonNode block : root.path("content")) if ("text".equals(block.path("type").asText())) text.append(block.path("text").asText());
         return text.toString();
@@ -149,13 +157,11 @@ public class VisionService {
         parts.add(Map.of("text", prompt));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("contents", List.of(Map.of("parts", parts)));
-        body.put("generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.2));
-        HttpRequest req = HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model() + ":generateContent"))
-                .timeout(Duration.ofSeconds(90))
-                .header("x-goog-api-key", geminiKey)
-                .header("content-type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
-        JsonNode root = send(req);
+        body.put("generationConfig", Map.of("responseMimeType", "application/json"));
+        String payload = json(body);
+        JsonNode root = sendWithFallback(model -> HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
+                .header("x-goog-api-key", geminiKey).header("content-type", "application/json")
+                .timeout(Duration.ofSeconds(90)).POST(HttpRequest.BodyPublishers.ofString(payload)).build());
         StringBuilder text = new StringBuilder();
         for (JsonNode candidate : root.path("candidates")) {
             for (JsonNode part : candidate.path("content").path("parts")) text.append(part.path("text").asText());
@@ -164,20 +170,53 @@ public class VisionService {
         return text.toString();
     }
 
-    private JsonNode send(HttpRequest req) throws Exception {
-        HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-        if (res.statusCode() == 401 || res.statusCode() == 403) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "A chave do serviço de IA foi recusada. Confira a variável de ambiente da chave no Render.");
+    private String callOpenAi(String prompt, String image, String mediaType) throws Exception {
+        List<Object> content = new ArrayList<>();
+        content.add(Map.of("type", "text", "text", prompt));
+        if (image != null) {
+            content.add(Map.of("type", "image_url", "image_url", Map.of("url", "data:" + (mediaType == null ? "image/jpeg" : mediaType) + ";base64," + image)));
         }
-        if (res.statusCode() == 429) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA atingiu o limite de uso. Aguarde um minuto e tente de novo.");
+        JsonNode root = sendWithFallback(model -> {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", model);
+            body.put("response_format", Map.of("type", "json_object"));
+            body.put("messages", List.of(Map.of("role", "user", "content", content)));
+            return HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/chat/completions"))
+                    .header("Authorization", "Bearer " + openaiKey).header("content-type", "application/json")
+                    .timeout(Duration.ofSeconds(90)).POST(HttpRequest.BodyPublishers.ofString(json(body))).build();
+        });
+        for (JsonNode choice : root.path("choices")) return choice.path("message").path("content").asText();
+        return "";
+    }
+
+    private String json(Object value) {
+        try {
+            return mapper.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
-        if (res.statusCode() >= 400) {
-            String detail = res.body() == null ? "" : res.body().substring(0, Math.min(300, res.body().length()));
-            System.err.println("Erro do provedor de IA (" + res.statusCode() + "): " + detail);
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA devolveu um erro (" + res.statusCode() + "). Tente de novo ou registre manualmente.");
+    }
+
+    /** Envia o pedido tentando cada modelo da lista; passa ao proximo quando o modelo nao existe ou esta sem cota. */
+    private JsonNode sendWithFallback(java.util.function.Function<String, HttpRequest> request) throws Exception {
+        List<String> models = models();
+        for (int i = 0; i < models.size(); i++) {
+            HttpResponse<String> res = http.send(request.apply(models.get(i)), HttpResponse.BodyHandlers.ofString());
+            int status = res.statusCode();
+            if (status < 400) return mapper.readTree(res.body());
+            String detail = res.body() == null ? "" : res.body().substring(0, Math.min(400, res.body().length()));
+            System.err.println("Erro do provedor de IA (" + status + ") com o modelo " + models.get(i) + ": " + detail);
+            boolean last = i == models.size() - 1;
+            if (status == 401 || status == 403) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "A chave do serviço de IA foi recusada. Confira a variável de ambiente da chave no Render.");
+            }
+            if ((status == 404 || status == 429 || status == 400) && !last) continue;
+            if (status == 429) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA atingiu o limite de uso ou está sem crédito. Aguarde um minuto e tente de novo.");
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA devolveu um erro (" + status + "). Tente de novo ou registre manualmente.");
         }
-        return mapper.readTree(res.body());
+        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Nenhum modelo de IA disponível.");
     }
 
     /** Converte a resposta do modelo em itens do diario, preferindo os valores do catalogo quando o codigo e conhecido. */
