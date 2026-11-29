@@ -1,5 +1,6 @@
 package br.com.forja.web;
 
+import br.com.forja.domain.MealLog;
 import br.com.forja.domain.Measurement;
 import br.com.forja.domain.Profile;
 import br.com.forja.domain.Protocol;
@@ -36,21 +37,23 @@ public class ProfileController {
     private final Repositories.Protocols protocols;
     private final Repositories.Sessions sessions;
     private final Repositories.Sets sets;
+    private final Repositories.Meals meals;
     private final TrainingService training;
 
     public ProfileController(Repositories.Profiles profiles, Repositories.Measurements measurements, Repositories.Protocols protocols,
-                             Repositories.Sessions sessions, Repositories.Sets sets, TrainingService training) {
+                             Repositories.Sessions sessions, Repositories.Sets sets, Repositories.Meals meals, TrainingService training) {
         this.profiles = profiles;
         this.measurements = measurements;
         this.protocols = protocols;
         this.sessions = sessions;
         this.sets = sets;
+        this.meals = meals;
         this.training = training;
     }
 
     public record ProfileView(Profile profile, boolean hasProtocol) {}
 
-    public record Backup(Profile profile, List<Measurement> measurements, List<Protocol> protocols, List<SessionLog> sessions, List<SetLog> sets) {}
+    public record Backup(Profile profile, List<Measurement> measurements, List<Protocol> protocols, List<SessionLog> sessions, List<SetLog> sets, List<MealLog> meals) {}
 
     @GetMapping("/profile")
     public ProfileView get(@RequestAttribute Long userId) {
@@ -111,7 +114,7 @@ public class ProfileController {
     @GetMapping("/backup")
     public Backup export(@RequestAttribute Long userId) {
         return new Backup(profiles.findByUserId(userId).orElse(null), measurements.findByUserIdOrderByDateAsc(userId),
-                protocols.findByUserIdOrderByNumberAsc(userId), sessions.findByUserIdOrderByDateAscIdAsc(userId), sets.findByUserIdOrderByIdAsc(userId));
+                protocols.findByUserIdOrderByNumberAsc(userId), sessions.findByUserIdOrderByDateAscIdAsc(userId), sets.findByUserIdOrderByIdAsc(userId), meals.findByUserIdOrderByIdAsc(userId));
     }
 
     /** Substitui todos os dados do usuario pelo conteudo de uma copia de seguranca. */
@@ -122,6 +125,7 @@ public class ProfileController {
         sessions.deleteAll(sessions.findByUserIdOrderByDateAscIdAsc(userId));
         protocols.deleteAll(protocols.findByUserIdOrderByNumberAsc(userId));
         measurements.deleteAll(measurements.findByUserIdOrderByDateAsc(userId));
+        if (b.meals() != null) meals.deleteAll(meals.findByUserIdOrderByIdAsc(userId));
         profiles.findByUserId(userId).ifPresent(profiles::delete);
         profiles.flush();
         if (b.profile() != null) {
@@ -131,6 +135,7 @@ public class ProfileController {
             profiles.save(p);
         }
         if (b.measurements() != null) for (Measurement m : b.measurements()) { m.setId(null); m.setUserId(userId); measurements.save(m); }
+        if (b.meals() != null) for (MealLog m : b.meals()) { m.setId(null); m.setUserId(userId); meals.save(m); }
         Map<Long, Long> protocolIds = new HashMap<>(), sessionIds = new HashMap<>();
         if (b.protocols() != null) for (Protocol p : b.protocols()) {
             Long old = p.getId();

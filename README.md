@@ -8,6 +8,7 @@ Sistema pessoal de treino, nutrição e evolução. Gera protocolos de musculaç
 - **Protocolos periodizados:** readaptação, base, três semanas de choque em pirâmide crescente e uma de recuperação. Exercícios em máquinas e polias, filtrados pela carga sobre a coluna.
 - **Treino guiado:** foto da posição inicial e final de cada exercício, instruções de execução, link para vídeo, carga sugerida por série, cronômetro de execução com marcação de cadência e contagem regressiva de descanso com som e vibração.
 - **Nutrição:** metas de calorias e macronutrientes (Mifflin-St Jeor com superávit de 10%), cardápio diário sem lactose, suplementos e lista de compras semanal.
+- **Diário alimentar:** registro de refeições por foto (prato, embalagem ou bebida) ou por descrição em texto, com um modelo de IA que identifica os itens e estima quantidades. O usuário confere, corrige e confirma; o sistema compara com o cardápio, reconhece substituições, aponta o que faltou e redistribui a diferença nas refeições seguintes.
 - **Evolução:** peso, medidas, força estimada por exercício e análise do protocolo.
 - **Protocolos adaptativos:** o próximo protocolo mantém os exercícios que mais geraram ganho, troca os estagnados, dá volume extra aos dois grupos que mais evoluíram, substitui exercícios associados a dor na coluna e ajusta as calorias pela variação de peso.
 - **Aplicativo instalável (PWA)** e cópia de segurança em JSON.
@@ -46,7 +47,13 @@ Ou com Docker: `docker build -t forja . && docker run -p 8080:8080 forja`.
 | `DB_USER`, `DB_PASSWORD` | Credenciais do banco |
 | `PORT` | Porta HTTP (padrão 8080) |
 | `ALLOW_SIGNUP` | `true` libera novos cadastros. Por padrão só o primeiro cadastro é aceito |
+| `ANTHROPIC_API_KEY` ou `GEMINI_API_KEY` | Chave do serviço de IA usado no diário alimentar. Sem chave, o registro é manual |
+| `AI_MODEL` | Opcional: troca o modelo padrão (`claude-sonnet-5-5` ou `gemini-2.5-flash`) |
 | `FORJA_SEED` | JSON opcional com `profile` e `measurements` aplicados ao primeiro cadastro |
+
+## Privacidade do diário alimentar
+
+A foto é reduzida no aparelho e enviada ao provedor de IA configurado apenas para análise. O banco guarda só uma miniatura e a lista de itens confirmados.
 
 ## Testes
 

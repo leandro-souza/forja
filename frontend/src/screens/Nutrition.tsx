@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { addDays, api, fmtDate, today } from '../api'
 import { Card, Loading, LoadError, Meter, Notice, PageTitle, Segmented, useLoad } from '../ui'
+import Diary from './Diary'
 
-type View = 'cardapio' | 'suplementos' | 'compras'
+type View = 'diario' | 'cardapio' | 'suplementos' | 'compras'
 
 const LEVEL_TONE: Record<string, string> = { Essencial: 'bg-amber/15 text-amber', Recomendado: 'bg-mint/15 text-mint' }
 
 export default function Nutrition() {
-  const [view, setView] = useState<View>('cardapio')
+  const [view, setView] = useState<View>('diario')
   const [date, setDate] = useState(today())
   const menu = useLoad<any>(() => api(`/nutrition/menu?date=${date}`), [date])
   const plan = useLoad<any>(() => api('/nutrition/plan'))
@@ -17,7 +18,9 @@ export default function Nutrition() {
   return (
     <div>
       <PageTitle title="Nutrição" />
-      <Segmented value={view} onChange={setView} options={[{ value: 'cardapio', label: 'Cardápio' }, { value: 'suplementos', label: 'Suplementos' }, { value: 'compras', label: 'Compras' }]} />
+      <Segmented value={view} onChange={setView} options={[{ value: 'diario', label: 'Diário' }, { value: 'cardapio', label: 'Cardápio' }, { value: 'suplementos', label: 'Suplementos' }, { value: 'compras', label: 'Compras' }]} />
+
+      {view === 'diario' && <Diary />}
 
       {view === 'cardapio' && (
         <div className="space-y-3 mt-3">

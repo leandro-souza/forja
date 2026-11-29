@@ -32,6 +32,11 @@ public final class Repositories {
         List<SessionLog> findByUserIdOrderByDateAscIdAsc(Long userId);
     }
 
+    public interface Meals extends JpaRepository<MealLog, Long> {
+        List<MealLog> findByUserIdAndDateOrderByIdAsc(Long userId, java.time.LocalDate date);
+        List<MealLog> findByUserIdOrderByIdAsc(Long userId);
+    }
+
     public interface Sets extends JpaRepository<SetLog, Long> {
         List<SetLog> findByUserIdOrderByIdAsc(Long userId);
         List<SetLog> findBySessionId(Long sessionId);

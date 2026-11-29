@@ -72,7 +72,7 @@ public class Harness {
   }
 
   public static void main(String[] args) throws Exception {
-    for (String c : List.of("AuthController", "ProfileController", "TrainController", "NutritionController")) register(Class.forName("br.com.forja.web." + c));
+    for (String c : List.of("AuthController", "ProfileController", "TrainController", "NutritionController", "FoodController")) register(Class.forName("br.com.forja.web." + c));
     Object tokens = bean(Class.forName("br.com.forja.domain.Repositories$Tokens"));
     Path dist = Path.of(args.length > 1 ? args[1] : "dist");
     HttpServer server = HttpServer.create(new InetSocketAddress(Integer.parseInt(args[0])), 0);

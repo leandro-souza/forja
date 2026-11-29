@@ -76,6 +76,35 @@ public final class Nutrition {
         food("legumes", "Legumes cozidos (abóbora, quiabo, maxixe, chuchu, cenoura)", 35, 1.2, 7.5, 0.3, "colher de servir", 50, "Feira");
     }
 
+    public record FoodView(String code, String name, double kcal, double p, double c, double f, String unit, double unitG, String category) {}
+
+    /** Catalogo de alimentos com a categoria nutricional de cada um, para o diario alimentar. */
+    public static List<FoodView> catalog() {
+        return FOODS.values().stream().map(fd -> new FoodView(fd.code(), fd.name(), fd.kcal(), fd.p(), fd.c(), fd.f(), fd.unit(), fd.unitG(), category(fd.code()))).toList();
+    }
+
+    public static Food find(String code) { return code == null ? null : FOODS.get(code); }
+
+    /** Categoria pelo papel do alimento na dieta: grupo proprio para frutas, vegetais e laticinios; senao, o macronutriente dominante. */
+    public static String category(String code) {
+        Food fd = FOODS.get(code);
+        if (fd == null) return "OUTRO";
+        switch (code) {
+            case "banana", "mamao", "manga", "goiaba", "abacaxi", "laranja", "melancia": return "FRUTA";
+            case "salada", "legumes": return "VEGETAL";
+            case "leite", "iogurte": return "LATICINIO";
+            default: break;
+        }
+        return categoryOf(fd.kcal(), fd.p(), fd.c(), fd.f());
+    }
+
+    public static String categoryOf(double kcal, double p, double c, double f) {
+        if (kcal <= 0) return "OUTRO";
+        if (f * 9 >= kcal * 0.5) return "GORDURA";
+        if (p * 4 >= kcal * 0.4) return "PROTEINA";
+        return "CARBOIDRATO";
+    }
+
     private record It(String food, double grams, char role) {}
 
     private record Option(String name, List<It> items) {}

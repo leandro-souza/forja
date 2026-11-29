@@ -1,10 +1,13 @@
 import { api, fmtDate, fmtNum, Measurement, session, today, TrainView } from '../api'
+import { setPendingPhoto } from '../capture'
 import { Button, Card, Loading, LoadError, Meter, PageTitle, useLoad } from '../ui'
 
 export default function Home({ go }: { go: (tab: any) => void }) {
   const train = useLoad<TrainView>(() => api('/train'))
   const menu = useLoad<any>(() => api(`/nutrition/menu?date=${today()}`))
   const measures = useLoad<Measurement[]>(() => api('/measurements'))
+  const food = useLoad<any>(() => api(`/food/day?date=${today()}`))
+  const foodStatus = useLoad<any>(() => api('/food/status'))
 
   if (train.loading && !train.data) return <Loading />
   if (train.error || !train.data) return <LoadError message={train.error || 'Não foi possível carregar.'} onRetry={train.reload} />
@@ -48,23 +51,38 @@ export default function Home({ go }: { go: (tab: any) => void }) {
         </Card>
 
         {menu.data && (
-          <Card onClick={() => go('nutricao')}>
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-2xl">Dieta de hoje</h2>
-              <span className="num text-xl text-amber">{menu.data.targets.kcal.toLocaleString('pt-BR')} kcal</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 mt-3 text-center">
-              {[['Proteína', menu.data.targets.protein], ['Carboidrato', menu.data.targets.carbs], ['Gordura', menu.data.targets.fat]].map(([l, v]) => (
-                <div key={l} className="bg-rail rounded-xl py-2.5">
-                  <div className="num text-2xl">{v} g</div>
-                  <div className="text-xs text-steel">{l}</div>
-                </div>
-              ))}
-            </div>
-            {nextMeal && (
-              <p className="mt-3 text-sm">
-                <span className="text-steel">Próxima refeição, {nextMeal.time}: </span>{nextMeal.option}
-              </p>
+          <Card>
+            <button className="w-full text-left" onClick={() => go('nutricao')}>
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-2xl">Dieta de hoje</h2>
+                <span>
+                  <span className="num text-xl text-amber">{(food.data?.consumed.kcal ?? 0).toLocaleString('pt-BR')}</span>
+                  <span className="text-sm text-steel"> de {menu.data.targets.kcal.toLocaleString('pt-BR')} kcal</span>
+                </span>
+              </div>
+              <div className="mt-2"><Meter value={food.data?.consumed.kcal ?? 0} max={menu.data.targets.kcal} /></div>
+              <div className="grid grid-cols-3 gap-3 mt-3 text-center">
+                {[['Proteína', food.data?.consumed.p ?? 0, menu.data.targets.protein], ['Carboidrato', food.data?.consumed.c ?? 0, menu.data.targets.carbs], ['Gordura', food.data?.consumed.f ?? 0, menu.data.targets.fat]].map(([l, got, want]) => (
+                  <div key={l} className="bg-rail rounded-xl py-2.5">
+                    <div><span className="num text-2xl">{got}</span><span className="text-xs text-steel"> / {want} g</span></div>
+                    <div className="text-xs text-steel">{l}</div>
+                  </div>
+                ))}
+              </div>
+              {nextMeal && (
+                <p className="mt-3 text-sm">
+                  <span className="text-steel">Próxima refeição, {nextMeal.time}: </span>{nextMeal.option}
+                </p>
+              )}
+            </button>
+            {foodStatus.data?.aiEnabled ? (
+              <label className="mt-4 flex items-center justify-center min-h-12 px-5 rounded-xl bg-amber text-ink font-semibold cursor-pointer active:brightness-90">
+                Fotografar refeição
+                <input type="file" accept="image/*" capture="environment" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPendingPhoto(f); go('nutricao') } }} />
+              </label>
+            ) : (
+              <Button kind="quiet" className="w-full mt-4" onClick={() => go('nutricao')}>Registrar refeição</Button>
             )}
           </Card>
         )}

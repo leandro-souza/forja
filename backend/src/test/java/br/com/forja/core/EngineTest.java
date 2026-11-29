@@ -78,4 +78,33 @@ class EngineTest {
             assertTrue(Math.abs(menu.p() - t.protein()) < 25, "proteina no dia " + d + ": " + menu.p());
         }
     }
+
+    @Test
+    void diarioReconheceSubstituicaoEFaltaERedistribuiADiferenca() {
+        Nutrition.Input in = new Nutrition.Input("M", 43, 178, 86, "SEDENTARIO", 6, "07:00", "09:00", 0, true, false);
+        Nutrition.DayMenu menu = Nutrition.menu(LocalDate.of(2026, 11, 29), in);
+        Nutrition.Meal lunch = menu.meals().get(2);
+        Nutrition.Food frango = Nutrition.find("frango");
+        List<Diary.Item> eaten = new ArrayList<>();
+        // Come o arroz planejado, troca a proteina por frango e deixa o resto de fora
+        for (Nutrition.Line l : lunch.items()) {
+            if (l.food().equals("arroz")) eaten.add(new Diary.Item(l.food(), l.name(), l.grams(), "g", l.kcal(), l.p(), l.c(), l.f(), "CARBOIDRATO", 1.0, true));
+        }
+        if (lunch.items().stream().noneMatch(l -> l.food().equals("frango"))) {
+            eaten.add(Diary.item("frango", frango.name(), 100, "g", frango.kcal(), frango.p(), frango.c(), frango.f(), "PROTEINA", 0.9, true));
+        }
+        eaten.add(Diary.item(null, "Item nao confirmado", 500, "g", 400, 0, 100, 0, "OUTRO", 0.2, false));
+        Diary.Logged log = new Diary.Logged(1, lunch.name(), "12:30", "FOTO", null, null, eaten, Diary.totals(eaten));
+        Diary.DayView day = Diary.day(menu, List.of(log));
+
+        Diary.MealView view = day.meals().get(2);
+        assertEquals(1, day.mealsLogged());
+        assertTrue(view.consumed().kcal() < 500, "item nao confirmado nao pode contar");
+        assertTrue(view.matches().stream().anyMatch(m -> m.status().equals("FEITO")));
+        assertTrue(view.matches().stream().anyMatch(m -> m.status().equals("FALTOU")));
+        // O que faltou no almoco aumenta a meta das refeicoes pendentes
+        Diary.MealView dinner = day.meals().get(4);
+        assertTrue(dinner.adjusted().kcal() > dinner.plan().kcal());
+        assertEquals(day.target().kcal() - day.consumed().kcal(), day.remaining().kcal());
+    }
 }
