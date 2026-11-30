@@ -130,3 +130,13 @@ export function PageTitle({ title, sub }: { title: string; sub?: string }) {
     </header>
   )
 }
+
+/** Marca de direitos autorais exibida no rodape do sistema. */
+export function Copyright({ className = '' }: { className?: string }) {
+  const year = new Date().getFullYear()
+  return (
+    <p className={`text-center text-xs text-steel ${className}`}>
+      © {year > 2026 ? `2026–${year}` : '2026'} Leandro Oliveira de Souza. Todos os direitos reservados.
+    </p>
+  )
+}

@@ -197,26 +197,36 @@ public class VisionService {
         }
     }
 
-    /** Envia o pedido tentando cada modelo da lista; passa ao proximo quando o modelo nao existe ou esta sem cota. */
+    /**
+     * Envia o pedido tentando cada modelo da lista. Passa ao proximo quando o modelo nao existe, esta sem cota
+     * ou esta sobrecarregado; se todos falharem por sobrecarga, espera um instante e percorre a lista mais uma vez.
+     */
     private JsonNode sendWithFallback(java.util.function.Function<String, HttpRequest> request) throws Exception {
         List<String> models = models();
-        for (int i = 0; i < models.size(); i++) {
-            HttpResponse<String> res = http.send(request.apply(models.get(i)), HttpResponse.BodyHandlers.ofString());
-            int status = res.statusCode();
-            if (status < 400) return mapper.readTree(res.body());
-            String detail = res.body() == null ? "" : res.body().substring(0, Math.min(400, res.body().length()));
-            System.err.println("Erro do provedor de IA (" + status + ") com o modelo " + models.get(i) + ": " + detail);
-            boolean last = i == models.size() - 1;
-            if (status == 401 || status == 403) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "A chave do serviço de IA foi recusada. Confira a variável de ambiente da chave no Render.");
+        int lastStatus = 0;
+        for (int round = 0; round < 2; round++) {
+            if (round == 1) Thread.sleep(2500);
+            for (String model : models) {
+                HttpResponse<String> res = http.send(request.apply(model), HttpResponse.BodyHandlers.ofString());
+                int status = res.statusCode();
+                if (status < 400) return mapper.readTree(res.body());
+                lastStatus = status;
+                String detail = res.body() == null ? "" : res.body().substring(0, Math.min(400, res.body().length())).replaceAll("\\s+", " ");
+                System.out.println("Erro do provedor de IA (" + status + ") com o modelo " + model + ": " + detail);
+                if (status == 401 || status == 403) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "A chave do serviço de IA foi recusada. Confira a variável de ambiente da chave no Render.");
+                }
             }
-            if ((status == 404 || status == 429 || status == 400) && !last) continue;
-            if (status == 429) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA atingiu o limite de uso ou está sem crédito. Aguarde um minuto e tente de novo.");
-            }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA devolveu um erro (" + status + "). Tente de novo ou registre manualmente.");
+            // Segunda rodada so vale a pena quando o problema e temporario (sobrecarga ou limite por minuto)
+            if (lastStatus < 500 && lastStatus != 429) break;
         }
-        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Nenhum modelo de IA disponível.");
+        if (lastStatus == 429) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA atingiu o limite de uso ou está sem crédito. Aguarde um minuto e tente de novo.");
+        }
+        if (lastStatus >= 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA está sobrecarregado neste momento. Tente de novo em alguns minutos ou registre a refeição manualmente.");
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço de IA devolveu um erro (" + lastStatus + "). Tente de novo ou registre manualmente.");
     }
 
     /** Converte a resposta do modelo em itens do diario, preferindo os valores do catalogo quando o codigo e conhecido. */

@@ -59,6 +59,10 @@ A foto é reduzida no aparelho e enviada ao provedor de IA configurado apenas pa
 
 `cd backend && mvn test` executa os testes do motor de protocolos e do cardápio.
 
+## Direitos autorais
+
+© 2026 Leandro Oliveira de Souza. Todos os direitos reservados. O código deste repositório não pode ser copiado, modificado ou redistribuído sem autorização do autor.
+
 ## Créditos
 
 Fotos dos exercícios: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domínio público (Unlicense).

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, session, Profile } from './api'
-import { Loading, LoadError } from './ui'
+import { Copyright, Loading, LoadError } from './ui'
 import Auth from './screens/Auth'
 import ProfileForm from './screens/ProfileForm'
 import Home from './screens/Home'
@@ -55,6 +55,7 @@ export default function App() {
     return (
       <div className="max-w-xl mx-auto px-4 pb-10 safe-top">
         <ProfileForm initial={state.profile} first onSaved={load} />
+        <Copyright className="mt-6" />
       </div>
     )
   }
@@ -67,6 +68,7 @@ export default function App() {
         {tab === 'nutricao' && <Nutrition />}
         {tab === 'evolucao' && <Progress go={go} />}
         {tab === 'perfil' && <Account profile={state.profile} onChanged={load} onLogout={() => { session.clear(); setAuthed(false); setState(null) }} />}
+        {!inWorkout && <Copyright className="mt-8" />}
       </main>
       {!inWorkout && (
         <nav className="fixed bottom-0 inset-x-0 z-30 bg-deck/95 backdrop-blur border-t border-line safe-bottom" aria-label="Navegação principal">

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { api, session } from '../api'
-import { Button, Field, inputClass, Notice } from '../ui'
+import { Button, Copyright, Field, inputClass, Notice } from '../ui'
 
 export default function Auth({ onDone }: { onDone: () => void }) {
   const [signupOpen, setSignupOpen] = useState<boolean | null>(null)
@@ -56,6 +56,7 @@ export default function Auth({ onDone }: { onDone: () => void }) {
           {mode === 'login' ? 'Criar conta' : 'Já tenho conta'}
         </Button>
       )}
+      <Copyright className="mt-10" />
     </div>
   )
 }
