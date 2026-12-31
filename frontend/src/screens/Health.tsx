@@ -393,7 +393,8 @@ function ImportSheet({ open, onClose, onSaved, onManual }: { open: boolean; onCl
       ) : (
         <div className="space-y-4">
           <div>
-            <p className="text-sm text-chalk/90 mb-3">Tire capturas de tela no aplicativo Saúde ou no aplicativo do relógio: a tela do sono da noite, a frequência cardíaca em repouso, a variabilidade (VFC), os passos e a energia ativa. Até 4 imagens por vez.</p>
+            <p className="text-sm text-chalk/90 mb-2">Tire capturas de tela no aplicativo Saúde: a tela do sono da noite, a frequência cardíaca em repouso, a variabilidade (VFC), os passos e a energia ativa. Até 4 imagens por vez.</p>
+            <p className="text-sm text-steel mb-3">Para resolver com uma captura só: no Resumo do aplicativo Saúde, fixe Sono, Frequência em repouso, Variabilidade, Passos e Energia ativa. Eles passam a aparecer juntos na primeira tela.</p>
             <Button className="w-full" onClick={() => file.current?.click()}>Enviar capturas de tela</Button>
             <input ref={file} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) analyze(fs, '', 'foto') }} />
           </div>
