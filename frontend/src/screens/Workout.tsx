@@ -111,7 +111,10 @@ export default function Workout({ workout, protocol, onExit }: { workout: Workou
   // Mantem a tela acesa durante o treino
   useEffect(() => {
     let lock: any = null
-    const request = () => (navigator as any).wakeLock?.request('screen').then((l: any) => { lock = l }).catch(() => {})
+    // Dentro do Claude a página nem sempre tem permissão para isso: só pede quando o navegador diz que pode
+    const policy = (document as any).permissionsPolicy || (document as any).featurePolicy
+    const allowed = !policy?.allowsFeature || policy.allowsFeature('screen-wake-lock')
+    const request = () => (allowed ? (navigator as any).wakeLock?.request('screen').then((l: any) => { lock = l }).catch(() => {}) : undefined)
     request()
     const onVisible = () => document.visibilityState === 'visible' && request()
     document.addEventListener('visibilitychange', onVisible)
