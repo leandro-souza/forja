@@ -67,9 +67,9 @@ CSS = f'''@font-face{{font-family:"BC";font-weight:700;src:url("file://{FONT}/ba
 *{{margin:0;box-sizing:border-box}}body{{background:{INK};color:{CHALK};font-family:"B"}}.w{{font-family:"BC";font-weight:700;letter-spacing:.01em;line-height:1}}'''
 inline = lambda h, f=AMBER, b=MINT: f'<svg viewBox="0 0 {W} {H}" height="{h}" width="{h * W / H:g}">{shapes(f, b)}</svg>'
 
+# Capa do cartão no Claude: o símbolo sozinho, no centro, para funcionar como ícone em qualquer recorte (largo ou quadrado)
 thumb = f'''<style>{CSS}body{{width:1200px;height:630px;background:linear-gradient(180deg,#1d3050,{INK});display:flex;align-items:center;justify-content:center}}</style>
-<div style="display:flex;align-items:center;gap:56px">{inline(264)}<div><div class="w" style="font-size:236px;margin-top:-6px">Forja</div>
-<div style="font-size:44px;color:{STEEL};margin-top:40px;letter-spacing:.01em">Treino e nutrição</div></div></div>'''
+{inline(354)}'''
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--allow-file-access-from-files'])
