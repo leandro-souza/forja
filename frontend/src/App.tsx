@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, Profile } from './api'
 import { boot, storeMode } from './store'
-import { Copyright, Loading, LoadError, Notice } from './ui'
+import { Lockup } from './brand'
+import { Copyright, LoadError, Notice, Splash } from './ui'
 import ProfileForm from './screens/ProfileForm'
 import Home from './screens/Home'
 import Train from './screens/Train'
@@ -51,14 +52,20 @@ export default function App() {
 
   const go = (t: Tab) => { location.hash = `#${t}`; setTab(t); window.scrollTo(0, 0) }
 
-  if (error) return <div className="max-w-xl mx-auto px-4 safe-top"><LoadError message={error} onRetry={ready ? load : start} /></div>
-  if (!state) return <Loading label="Abrindo seus dados" />
+  if (error) return (
+    <div className="max-w-xl mx-auto px-4 safe-top">
+      <div className="pt-6 text-center"><Lockup size={30} /></div>
+      <LoadError message={error} onRetry={ready ? load : start} />
+    </div>
+  )
+  if (!state) return <Splash label="Abrindo seus dados" />
   const localOnly = storeMode() === 'local' && (
     <div className="pt-3"><Notice tone="warn">Sem acesso ao banco de dados do Claude nesta visualização. O que você registrar aqui fica salvo só neste aparelho.</Notice></div>
   )
   if (!state.hasProtocol) {
     return (
       <div className="max-w-xl mx-auto px-4 pb-10 safe-top">
+        <div className="pt-6"><Lockup size={34} /></div>
         {localOnly}
         <ProfileForm initial={state.profile} first onSaved={load} />
         <Copyright className="mt-6" />
@@ -69,6 +76,7 @@ export default function App() {
   return (
     <div className="max-w-xl mx-auto min-h-full">
       <main className={`px-4 safe-top ${inWorkout ? 'pb-6' : 'pb-28'}`}>
+        {!inWorkout && <div className="pt-4 -mb-2"><Lockup size={20} /></div>}
         {!inWorkout && localOnly}
         {tab === 'inicio' && <Home go={go} />}
         {tab === 'treino' && <Train onWorkoutChange={setInWorkout} />}

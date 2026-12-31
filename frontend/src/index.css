@@ -49,3 +49,11 @@
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sheet-in { animation: sheet-up 0.18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
+
+/* Abertura: o bloco verde da marca "entra" como a carga colocada por último */
+@keyframes brand-load {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  50% { transform: translateY(-14px); opacity: 0.55; }
+}
+.brand-pulse { animation: brand-load 1.4s ease-in-out infinite; transform-box: fill-box; }
+@media (prefers-reduced-motion: reduce) { .brand-pulse { animation: none; } }

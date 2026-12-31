@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { Mark } from './brand'
 
 export function Card({ children, className = '', onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
   return <div onClick={onClick} className={`bg-deck rounded-2xl p-4 ${onClick ? 'cursor-pointer active:bg-rail' : ''} ${className}`}>{children}</div>
@@ -111,6 +112,19 @@ export function Loading({ label = 'Carregando' }: { label?: string }) {
   return <div className="py-16 text-center text-steel">{label}…</div>
 }
 
+/** Abertura do aplicativo: a marca no centro enquanto os dados chegam. */
+export function Splash({ label }: { label: string }) {
+  return (
+    <div className="min-h-full flex flex-col items-center justify-center gap-5 px-6 text-center" role="status">
+      <Mark size={72} pulse />
+      <div>
+        <p className="font-display font-bold text-4xl leading-none text-chalk">Forja</p>
+        <p className="text-steel mt-2">{label}…</p>
+      </div>
+    </div>
+  )
+}
+
 /** Carrega dados da API e expoe estado de carregamento, erro e recarga. */
 export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null)
@@ -149,6 +163,7 @@ export function Copyright({ className = '' }: { className?: string }) {
   const year = new Date().getFullYear()
   return (
     <p className={`text-center text-xs text-steel ${className}`}>
+      <Mark size={16} mono className="mx-auto mb-2 opacity-70" />
       © {year > 2026 ? `2026–${year}` : '2026'} Leandro Oliveira de Souza. Todos os direitos reservados.
     </p>
   )
