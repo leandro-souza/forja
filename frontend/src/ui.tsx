@@ -66,6 +66,19 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   )
 }
 
+/** Pedido de confirmação dentro da própria página, para ações que não têm volta. */
+export function Confirm({ open, title, children, action, busy, onConfirm, onCancel }: { open: boolean; title: string; children: ReactNode; action: string; busy?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Sheet open={open} onClose={busy ? () => {} : onCancel} title={title}>
+      <div className="text-chalk/90 mb-5">{children}</div>
+      <div className="flex gap-2">
+        <Button kind="quiet" className="flex-1" onClick={onCancel} disabled={busy}>Cancelar</Button>
+        <Button kind="danger" className="flex-1" onClick={onConfirm} disabled={busy}>{busy ? 'Aguarde…' : action}</Button>
+      </div>
+    </Sheet>
+  )
+}
+
 export function Meter({ value, max, tone = 'amber' }: { value: number; max: number; tone?: 'amber' | 'mint' | 'steel' }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
   const color = { amber: 'bg-amber', mint: 'bg-mint', steel: 'bg-steel' }[tone]

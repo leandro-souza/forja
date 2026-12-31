@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, api, fmtDate, today } from '../api'
 import { shrink, takePendingPhoto } from '../capture'
-import { Button, Card, inputClass, Loading, LoadError, Notice, Sheet, useLoad } from '../ui'
+import { Button, Card, Confirm, inputClass, Loading, LoadError, Notice, Sheet, useLoad } from '../ui'
 
 type Totals = { kcal: number; p: number; c: number; f: number }
 type FoodItem = { food: string | null; name: string; grams: number; unit: string; kcal: number; p: number; c: number; f: number; category: string; confidence: number | null; confirmed: boolean }
@@ -78,6 +78,7 @@ export default function Diary() {
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<number | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
   const stripRef = useRef<HTMLDivElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -102,7 +103,7 @@ export default function Diary() {
     setQuery('')
     setReview({ mealName: meal, source: 'FOTO', thumb: null, description: '', items: [], analyzing: true, error: null })
     try {
-      const [full, thumb] = await Promise.all([shrink(file, 1280, 0.82), shrink(file, 320, 0.6)])
+      const [full, thumb] = await Promise.all([shrink(file, 1280, 0.82), shrink(file, 128, 0.6)])
       setReview((r) => r && { ...r, thumb })
       const res = await api('/food/analyze', { method: 'POST', body: { image: full.split(',')[1], mediaType: 'image/jpeg', mealName: meal, date } })
       setReview((r) => r && { ...r, analyzing: false, description: res.description, items: res.items,
@@ -171,8 +172,8 @@ export default function Diary() {
   }
 
   const remove = async (id: number) => {
-    if (!window.confirm('Excluir este registro de refeição?')) return
-    try { day.setData(await api(`/food/logs/${id}`, { method: 'DELETE' })); week.reload() } catch (e: any) { setFlash(e.message) }
+    setRemoving(null)
+    try { day.setData(await api(`/food/logs/${id}`, { method: 'DELETE' })); week.reload(); recent.reload() } catch (e: any) { setFlash(e.message) }
   }
 
   const setItem = (index: number, patch: (i: FoodItem) => FoodItem) => setReview((r) => r && { ...r, items: r.items.map((it, j) => (j === index ? patch(it) : it)) })
@@ -228,7 +229,7 @@ export default function Diary() {
       </div>
 
       {flash && <Notice tone="good">{flash}</Notice>}
-      {status.data && !ai && <Notice tone="warn">O reconhecimento por foto ainda não está ativo: falta configurar a chave do serviço de IA. Enquanto isso, use "Comi o planejado" ou adicione os itens pela busca.</Notice>}
+      {status.data && !ai && <Notice tone="warn">O reconhecimento por foto não está disponível nesta visualização. Use "Comi o planejado" ou adicione os itens pela busca.</Notice>}
 
       <Card className="ring-1 ring-amber/50">
         <h2 className="text-2xl">Registrar refeição</h2>
@@ -327,7 +328,7 @@ export default function Diary() {
                     </div>
                     <div className="flex gap-2 mt-3">
                       <Button kind="quiet" className="flex-1 min-h-10! text-sm! bg-line!" onClick={() => { setQuery(''); setReview({ id: l.id, mealName: l.mealName, source: l.source || 'MANUAL', thumb: l.thumb, description: l.note || '', items: l.items, analyzing: false, error: null }) }}>Corrigir itens</Button>
-                      <Button kind="danger" className="min-h-10! text-sm!" onClick={() => remove(l.id)}>Excluir</Button>
+                      <Button kind="danger" className="min-h-10! text-sm!" onClick={() => setRemoving(l.id)}>Excluir</Button>
                     </div>
                   </div>
                 ))}
@@ -477,6 +478,10 @@ export default function Diary() {
           </div>
         )}
       </Sheet>
+
+      <Confirm open={removing !== null} title="Excluir refeição" action="Excluir" onConfirm={() => removing !== null && remove(removing)} onCancel={() => setRemoving(null)}>
+        Este registro de refeição será apagado e não pode ser recuperado.
+      </Confirm>
     </div>
   )
 }

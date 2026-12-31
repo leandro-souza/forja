@@ -59,7 +59,7 @@ function Demo({ ex }: { ex: Exercise }) {
       <button type="button" onClick={() => setPlaying(!playing)} className="relative block w-full aspect-[3/2] rounded-xl overflow-hidden bg-ink"
         aria-label={playing ? 'Pausar demonstração' : 'Reproduzir demonstração'}>
         {[0, 1].map((i) => (
-          <img key={i} src={`/ex/${ex.img}/${i}.jpg`} alt={i === 0 ? `Posição inicial: ${ex.name}` : `Posição final: ${ex.name}`}
+          <img key={i} src={`ex/${ex.img}/${i}.jpg`} alt={i === 0 ? `Posição inicial: ${ex.name}` : `Posição final: ${ex.name}`}
             className={`absolute inset-0 size-full object-cover ${frame === i ? 'opacity-100' : 'opacity-0'}`} />
         ))}
         <span className="absolute left-2 bottom-2 rounded-md bg-ink/80 px-2 py-0.5 text-xs text-steel">{frame === 0 ? 'Início' : 'Final'} do movimento</span>
@@ -217,7 +217,7 @@ export default function Workout({ workout, protocol, onExit }: { workout: Workou
           return (
             <Card key={i} className={done === entries.length ? 'opacity-70' : ''}>
               <button className="w-full flex items-center gap-3 text-left" onClick={() => setDraft((d) => ({ ...d, open: open ? -1 : i }))} aria-expanded={open}>
-                <img src={`/ex/${ex.img}/0.jpg`} alt="" className="size-14 rounded-lg object-cover bg-ink shrink-0" loading="lazy" />
+                <img src={`ex/${ex.img}/0.jpg`} alt="" className="size-14 rounded-lg object-cover bg-ink shrink-0" loading="lazy" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs text-steel">{ex.groupLabel}</span>
                   <span className="block font-semibold leading-snug">{ex.name}</span>
@@ -335,7 +335,7 @@ export default function Workout({ workout, protocol, onExit }: { workout: Workou
                 })
                 setSwapFor(null)
               }}>
-                <img src={`/ex/${a.img}/0.jpg`} alt="" className="size-14 rounded-lg object-cover bg-ink" />
+                <img src={`ex/${a.img}/0.jpg`} alt="" className="size-14 rounded-lg object-cover bg-ink" />
                 <span className="font-medium">{a.name}</span>
               </button>
             ))}

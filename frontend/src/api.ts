@@ -1,4 +1,4 @@
-// Cliente da API do Forja e tipos compartilhados entre as telas.
+// Acesso aos dados do Forja e tipos compartilhados entre as telas.
 
 export interface Exercise { code: string; name: string; group: string; groupLabel: string; img: string; compound: boolean; cue: string }
 export interface SetRx { n: number; reps: string; repLow: number; repHigh: number; technique: string | null; suggestedKg: number | null }
@@ -23,48 +23,17 @@ export interface Profile {
   sleepHours?: number | null; gym?: string; parqAlert?: boolean; notes?: string; kcalAdjust?: number
 }
 
-const TOKEN_KEY = 'forja.token'
-const NAME_KEY = 'forja.name'
+import { ApiError, localApi } from './localApi'
+import * as store from './store'
 
-function read(key: string): string | null {
-  try { return localStorage.getItem(key) } catch { return null }
-}
+export { ApiError }
 
-export const session = {
-  token: () => read(TOKEN_KEY),
-  name: () => read(NAME_KEY) || '',
-  set(token: string, name: string) {
-    try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(NAME_KEY, name) } catch { /* armazenamento indisponivel */ }
-  },
-  clear() {
-    try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(NAME_KEY) } catch { /* nada a limpar */ }
-  },
-}
+/** Nome informado na avaliação, usado na saudação. */
+export const session = { name: () => store.get().profile?.name || '' }
 
-export class ApiError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
-}
-
+/** Mesma assinatura da antiga chamada ao servidor; agora tudo é resolvido no próprio aplicativo. */
 export async function api<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const headers: Record<string, string> = {}
-  const token = session.token()
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-  let res: Response
-  try {
-    res = await fetch(`/api${path}`, { method: options.method || 'GET', headers, body: options.body !== undefined ? JSON.stringify(options.body) : undefined })
-  } catch {
-    throw new ApiError(0, 'Sem conexão com o servidor. Confira a internet e tente de novo.')
-  }
-  const text = await res.text()
-  let data: any = null
-  try { data = text ? JSON.parse(text) : null } catch { /* resposta sem JSON */ }
-  if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/auth/')) { session.clear(); window.dispatchEvent(new Event('forja:logout')) }
-    throw new ApiError(res.status, data?.message || 'O servidor não respondeu como esperado. Tente novamente em instantes.')
-  }
-  return data as T
+  return (await localApi(path, options.method || 'GET', options.body)) as T
 }
 
 export const today = () => {

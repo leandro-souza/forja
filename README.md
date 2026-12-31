@@ -1,5 +1,16 @@
 # Forja
 
+> **Hospedagem atual (dezembro de 2026):** o Forja roda como aplicativo dentro do Claude (artefato), sem servidor próprio.
+> O motor de treino, nutrição, diário e análise foi portado de Java para TypeScript em `frontend/src/core/`, os dados ficam no
+> banco de dados do próprio artefato (`frontend/src/store.ts`) e o reconhecimento de refeições usa o Claude da conta de quem abre
+> o aplicativo (`frontend/src/vision.ts`). A pasta `backend/` e os arquivos `Dockerfile` e `render.yaml` ficam como referência da
+> versão anterior (Java + PostgreSQL no Render) e servem para conferir a paridade do motor: `tools/local-harness/Dump.java` e
+> `frontend/test/dump.ts` geram os mesmos cenários nas duas implementações.
+>
+> Publicação: `cd frontend && npm ci && npm run build` e publicar a pasta `dist/` como artefato, com as capacidades `db`
+> (regras restritas ao dono), `downloads` e `sample` (com imagens). Teste local: `python3 test/serve.py dist` e `python3 test/e2e.py`.
+
+
 Sistema pessoal de treino, nutrição e evolução. Gera protocolos de musculação em divisão ABCD com um dia dedicado a um grupo muscular, monta o cardápio diário com alimentos comuns no Nordeste e usa os registros de cada protocolo para gerar o seguinte.
 
 ## O que o sistema faz

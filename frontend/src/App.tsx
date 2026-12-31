@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api, session, Profile } from './api'
-import { Copyright, Loading, LoadError } from './ui'
-import Auth from './screens/Auth'
+import { api, Profile } from './api'
+import { boot, storeMode } from './store'
+import { Copyright, Loading, LoadError, Notice } from './ui'
 import ProfileForm from './screens/ProfileForm'
 import Home from './screens/Home'
 import Train from './screens/Train'
@@ -20,12 +20,12 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 ]
 
 function currentTab(): Tab {
-  const hash = location.hash.replace('#/', '') as Tab
+  const hash = location.hash.replace(/^#\/?/, '') as Tab
   return TABS.some((t) => t.id === hash) ? hash : 'inicio'
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(!!session.token())
+  const [ready, setReady] = useState(false)
   const [state, setState] = useState<{ profile: Profile | null; hasProtocol: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(currentTab())
@@ -33,27 +33,33 @@ export default function App() {
 
   const load = () => {
     setError(null)
-    api('/profile').then(setState).catch((e) => { if (e.status !== 401) setError(e.message) })
+    api('/profile').then(setState).catch((e) => setError(e.message))
+  }
+
+  // Abre o banco de dados uma vez e só então carrega as telas
+  const start = () => {
+    setError(null)
+    boot().then(() => { setReady(true); load() }).catch((e) => setError(e.message || 'Não foi possível carregar seus dados.'))
   }
 
   useEffect(() => {
-    const onLogout = () => { setAuthed(false); setState(null) }
     const onHash = () => setTab(currentTab())
-    window.addEventListener('forja:logout', onLogout)
     window.addEventListener('hashchange', onHash)
-    return () => { window.removeEventListener('forja:logout', onLogout); window.removeEventListener('hashchange', onHash) }
+    start()
+    return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  useEffect(() => { if (authed) load() }, [authed])
+  const go = (t: Tab) => { location.hash = `#${t}`; setTab(t); window.scrollTo(0, 0) }
 
-  const go = (t: Tab) => { location.hash = `#/${t}`; setTab(t); window.scrollTo(0, 0) }
-
-  if (!authed) return <Auth onDone={() => setAuthed(true)} />
-  if (error) return <div className="max-w-xl mx-auto px-4"><LoadError message={error} onRetry={load} /></div>
-  if (!state) return <Loading />
+  if (error) return <div className="max-w-xl mx-auto px-4 safe-top"><LoadError message={error} onRetry={ready ? load : start} /></div>
+  if (!state) return <Loading label="Abrindo seus dados" />
+  const localOnly = storeMode() === 'local' && (
+    <div className="pt-3"><Notice tone="warn">Sem acesso ao banco de dados do Claude nesta visualização. O que você registrar aqui fica salvo só neste aparelho.</Notice></div>
+  )
   if (!state.hasProtocol) {
     return (
       <div className="max-w-xl mx-auto px-4 pb-10 safe-top">
+        {localOnly}
         <ProfileForm initial={state.profile} first onSaved={load} />
         <Copyright className="mt-6" />
       </div>
@@ -63,11 +69,12 @@ export default function App() {
   return (
     <div className="max-w-xl mx-auto min-h-full">
       <main className={`px-4 safe-top ${inWorkout ? 'pb-6' : 'pb-28'}`}>
+        {!inWorkout && localOnly}
         {tab === 'inicio' && <Home go={go} />}
         {tab === 'treino' && <Train onWorkoutChange={setInWorkout} />}
         {tab === 'nutricao' && <Nutrition />}
         {tab === 'evolucao' && <Progress go={go} />}
-        {tab === 'perfil' && <Account profile={state.profile} onChanged={load} onLogout={() => { session.clear(); setAuthed(false); setState(null) }} />}
+        {tab === 'perfil' && <Account profile={state.profile} onChanged={load} />}
         {!inWorkout && <Copyright className="mt-8" />}
       </main>
       {!inWorkout && (
