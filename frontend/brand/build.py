@@ -47,6 +47,19 @@ def icon(radius=116, px=None):
             f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3050"/><stop offset="1" stop-color="{INK}"/></linearGradient></defs>'
             f'<rect width="{size}" height="{size}" rx="{radius}" fill="url(#g)"/><g transform="translate({ox:g} {oy:g})">{shapes()}</g></svg>\n')
 
+# Ícone do aplicativo: a arte original do Forja, medida no icon-512.png da primeira versão (quadro de 512, fundo liso).
+# O Leandro pediu em 31/12/2026 que o ícone seja exatamente esta arte; o símbolo dentro das telas segue o desenho refinado acima.
+APP_ICON = dict(stem=(140, 115, 71, 283), top=(140, 115, 233, 67), mid=(140, 223, 175, 67), block=(256, 331, 117, 67), r=12)
+
+def app_icon(radius=0, px=None, w=512, h=512):
+    """Ícone original. `radius` arredonda o quadro (0 = quadrado cheio, como o iPhone espera); `w` x `h` permite uma capa larga com a arte no centro."""
+    a = APP_ICON
+    rect = lambda k, c: '<rect fill="%s" x="%d" y="%d" width="%d" height="%d" rx="%d"/>' % ((c,) + a[k] + (a['r'],))
+    dims = f' width="{px}" height="{px * h // w}"' if px else ''
+    k = h / 512
+    art = f'<g transform="translate({(w - 512 * k) / 2:g} 0) scale({k:g})">{rect("stem", AMBER)}{rect("top", AMBER)}{rect("mid", AMBER)}{rect("block", MINT)}</g>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"{dims} role="img" aria-label="Forja"><rect width="{w}" height="{h}" rx="{radius}" fill="{INK}"/>{art}</svg>\n'
+
 def write(path, text):
     with open(path, 'w', encoding='utf-8') as f:
         f.write(text)
@@ -54,7 +67,8 @@ def write(path, text):
 write(os.path.join(HERE, 'forja-simbolo.svg'), mark())
 write(os.path.join(HERE, 'forja-simbolo-claro.svg'), mark(CHALK, CHALK))
 write(os.path.join(HERE, 'forja-icone.svg'), icon())
-write(os.path.join(PUBLIC, 'favicon.svg'), icon())
+write(os.path.join(HERE, 'forja-icone-aplicativo.svg'), app_icon())
+write(os.path.join(PUBLIC, 'favicon.svg'), app_icon(116))
 write(os.path.join(HERE, 'geometria.json'), '{"viewBox":"0 0 %d %d","f":"%s","block":{"x":%d,"y":%d,"width":%d,"height":%d,"rx":%d}}\n' % (W, H, F_PATH, BLOCK['x'], BLOCK['y'], BLOCK['w'], BLOCK['h'], BLOCK['r']))
 print(F_PATH)
 if '--svg-only' in sys.argv:
@@ -67,9 +81,8 @@ CSS = f'''@font-face{{font-family:"BC";font-weight:700;src:url("file://{FONT}/ba
 *{{margin:0;box-sizing:border-box}}body{{background:{INK};color:{CHALK};font-family:"B"}}.w{{font-family:"BC";font-weight:700;letter-spacing:.01em;line-height:1}}'''
 inline = lambda h, f=AMBER, b=MINT: f'<svg viewBox="0 0 {W} {H}" height="{h}" width="{h * W / H:g}">{shapes(f, b)}</svg>'
 
-# Capa do cartão no Claude: o símbolo sozinho, no centro, para funcionar como ícone em qualquer recorte (largo ou quadrado)
-thumb = f'''<style>{CSS}body{{width:1200px;height:630px;background:linear-gradient(180deg,#1d3050,{INK});display:flex;align-items:center;justify-content:center}}</style>
-{inline(354)}'''
+# Capa do cartão no Claude: o ícone original no centro de um fundo liso, para funcionar como ícone em qualquer recorte
+thumb = f'<style>*{{margin:0}}svg{{display:block}}</style>{app_icon(0, 1200, 1200, 630)}'
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--allow-file-access-from-files'])
@@ -78,9 +91,10 @@ with sync_playwright() as p:
         tmp = os.path.join(HERE, '_tmp.html'); write(tmp, '<!doctype html><meta charset="utf-8">' + html)
         page.goto('file://' + tmp); page.wait_for_timeout(300); page.evaluate('document.fonts.ready')
         page.screenshot(path=out, omit_background=transparent); page.close(); os.remove(tmp)
-    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{icon(0, 192)}', 192, 192, os.path.join(PUBLIC, 'icon-192.png'))
+    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{app_icon(0, 192)}', 192, 192, os.path.join(PUBLIC, 'icon-192.png'))
+    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{app_icon(0, 1024)}', 1024, 1024, os.path.join(HERE, 'forja-icone-aplicativo-1024.png'))
     # Ícone que o iPhone usa em "Adicionar à Tela de Início": quadrado cheio, sem transparência (o sistema arredonda os cantos)
-    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{icon(0, 180)}', 180, 180, os.path.join(PUBLIC, 'apple-touch-icon.png'))
+    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{app_icon(0, 180)}', 180, 180, os.path.join(PUBLIC, 'apple-touch-icon.png'))
     shot(thumb, 1200, 630, os.path.join(PUBLIC, 'thumb.png'))
     if '--sheet' in sys.argv:
         before = sys.argv[sys.argv.index('--sheet') + 1]

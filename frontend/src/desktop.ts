@@ -1,6 +1,5 @@
 // Forja como aplicativo de computador: instalado a partir do aplicativo do Claude para computador,
 // ganha janela e ícone próprios. Fora dessa janela só existe o pedido de instalação.
-import { BLOCK, F_PATH } from './brand'
 
 const use = async (): Promise<any> => {
   const claude = (window as any).claude
@@ -9,29 +8,26 @@ const use = async (): Promise<any> => {
   return Promise.race([claude.use('desktop'), wait])
 }
 
+// Arte original do ícone do Forja, no quadro de 512 (a mesma de brand/build.py, APP_ICON)
+const ICON = { stem: [140, 115, 71, 283], top: [140, 115, 233, 67], mid: [140, 223, 175, 67], block: [256, 331, 117, 67], r: 12 } as const
+
 /** Desenha o ícone do aplicativo. `inset` deixa a margem que o macOS espera em volta do quadro. */
 export function drawIcon(size = 512, inset = 0): string {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   const tile = size - inset * 2
-  const bg = ctx.createLinearGradient(0, inset, 0, inset + tile)
-  bg.addColorStop(0, '#1d3050')
-  bg.addColorStop(1, '#0f1b2d')
-  ctx.fillStyle = bg
+  ctx.fillStyle = '#0f1b2d'
   ctx.beginPath()
   ctx.roundRect(inset, inset, tile, tile, tile * 0.2265)
   ctx.fill()
-  // Símbolo: 240 x 288 unidades, com a mesma proporção do ícone da marca (288 de 512)
-  const scale = (tile * 288) / 512 / 288
-  ctx.translate(inset + (tile - 240 * scale) / 2, inset + (tile - 288 * scale) / 2)
-  ctx.scale(scale, scale)
-  ctx.fillStyle = '#ffb020'
-  ctx.fill(new Path2D(F_PATH))
-  ctx.fillStyle = '#3dd6b0'
-  ctx.beginPath()
-  ctx.roundRect(BLOCK.x, BLOCK.y, BLOCK.width, BLOCK.height, BLOCK.rx)
-  ctx.fill()
+  ctx.translate(inset, inset)
+  ctx.scale(tile / 512, tile / 512)
+  const rect = (r: readonly number[], color: string) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(r[0], r[1], r[2], r[3], ICON.r); ctx.fill() }
+  rect(ICON.stem, '#ffb020')
+  rect(ICON.top, '#ffb020')
+  rect(ICON.mid, '#ffb020')
+  rect(ICON.block, '#3dd6b0')
   return canvas.toDataURL('image/png')
 }
 
