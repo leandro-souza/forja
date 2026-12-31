@@ -241,6 +241,8 @@ export default function Health() {
             ['hrv', 'Variabilidade cardíaca (VFC)', 'ms', '#3dd6b0', o.baselines.hrv, 'Compare sempre com a sua própria base. Quedas de vários dias pedem menos volume e mais sono.'],
             ['spo2', 'Oxigenação do sangue', '%', '#6ea8ff', null, 'Em repouso costuma ficar entre 95% e 100%.'],
           ] as const).map(([key, title, unit, color, base, hint]) => {
+            // Relógios sem sensor de oxigênio (como os Apple Watch anteriores ao Series 6) nunca terão esta medida: o cartão só aparece se houver dado
+            if (key === 'spo2' && !o.series.some((s) => s.spo2 != null)) return null
             const last = [...chart].reverse().find((s) => s[key] != null)
             return (
               <Card key={key}>
