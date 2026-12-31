@@ -90,3 +90,62 @@ export async function analyzeMeal(imageBase64: string | null | undefined, mediaT
   }
   return parseAnswer(answer)
 }
+
+// ---------- Dados de sono e saúde lidos de capturas de tela ou de texto ----------
+
+function healthPrompt(hasImages: boolean, text: string | null | undefined, today: string): string {
+  const weekday = new Date(`${today}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long' })
+  let s = 'Você extrai dados de sono e de saúde de aplicativos como o Saúde do iPhone e de relógios (Apple Watch, Garmin, Xiaomi, Amazfit, Huawei, Samsung, Fitbit, Oura, Whoop). '
+  s += hasImages ? 'Leia as capturas de tela enviadas. ' : 'Leia o texto abaixo. '
+  s += `Hoje é ${weekday}, ${today}. Regras:\n`
+  s += '1. Agrupe os valores por dia. Use a data mostrada na tela ("Hoje", "Ontem", dia da semana ou data); se não houver data, considere hoje.\n'
+  s += '2. O sono pertence ao dia em que a pessoa ACORDOU (a noite de 30 para 31 entra no dia 31).\n'
+  s += '3. Copie apenas o que está escrito. Nunca estime nem invente: o que não aparece fica null.\n'
+  s += '4. Converta durações para minutos (7 h 32 min = 452) e horários para HH:MM em 24 horas.\n'
+  s += '5. "Núcleo", "Essencial" ou "Leve" é sono leve. "Tempo na cama" é diferente de "tempo dormindo".\n'
+  s += '6. Frequência cardíaca: use a de REPOUSO; ignore a média do dia e a de treino. VFC (HRV) em milissegundos.\n'
+  s += '7. Se uma tela mostrar médias de uma semana ou de um mês, não as registre como se fossem de um dia; descreva em "observacao".\n'
+  if (text && text.trim()) s += `\n${hasImages ? 'Observação do usuário' : 'Texto'}:\n${text.trim().slice(0, 6000)}\n`
+  s += '\nResponda somente com JSON válido, neste formato (um objeto por dia, campos ausentes como null):\n'
+  s += '{"dias":[{"data":"AAAA-MM-DD","sono":{"inicio":"22:40","fim":"06:10","total_min":430,"na_cama_min":450,"profundo_min":70,"rem_min":95,"leve_min":265,"acordado_min":20,"pontuacao":82},"fc_repouso":56,"vfc_ms":61,"spo2":97,"freq_respiratoria":14.5,"passos":8450,"kcal_ativas":610,"min_exercicio":72,"vo2max":41.2}],"observacao":"texto curto ou vazio"}'
+  return s
+}
+
+const fieldOrNull = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+
+/** Converte a resposta do modelo em dias de dados, descartando datas inválidas ou futuras. */
+export function parseHealthAnswer(root: any, today: string) {
+  const days = []
+  for (const d of Array.isArray(root?.dias) ? root.dias : []) {
+    const date = typeof d?.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.data) ? d.data : today
+    if (date > today) continue
+    const sn = d?.sono && typeof d.sono === 'object' ? d.sono : null
+    const sleep = sn ? {
+      start: typeof sn.inicio === 'string' ? sn.inicio : null, end: typeof sn.fim === 'string' ? sn.fim : null, minutes: fieldOrNull(sn.total_min), inBedMin: fieldOrNull(sn.na_cama_min),
+      deepMin: fieldOrNull(sn.profundo_min), remMin: fieldOrNull(sn.rem_min), lightMin: fieldOrNull(sn.leve_min), awakeMin: fieldOrNull(sn.acordado_min), score: fieldOrNull(sn.pontuacao),
+    } : null
+    const day = { date, sleep, rhr: fieldOrNull(d.fc_repouso), hrv: fieldOrNull(d.vfc_ms), spo2: fieldOrNull(d.spo2), respRate: fieldOrNull(d.freq_respiratoria), steps: fieldOrNull(d.passos), activeKcal: fieldOrNull(d.kcal_ativas), exerciseMin: fieldOrNull(d.min_exercicio), vo2max: fieldOrNull(d.vo2max) }
+    const hasSleep = !!sleep && Object.values(sleep).some((v) => v != null)
+    if (hasSleep || Object.entries(day).some(([k, v]) => k !== 'date' && k !== 'sleep' && v != null)) days.push({ ...day, sleep: hasSleep ? sleep : null })
+  }
+  return { days, note: typeof root?.observacao === 'string' ? root.observacao.slice(0, 300) : '' }
+}
+
+export async function analyzeHealth(images: { data: string; mediaType?: string }[], text: string | null | undefined, today: string) {
+  const hasImages = images.length > 0
+  if (!hasImages && !(text && text.trim())) throw new VisionError('Envie pelo menos uma captura de tela ou cole o texto com os dados.')
+  const status = await visionStatus()
+  if (!status.aiEnabled || !sample) throw new VisionError('A leitura por IA não está disponível nesta visualização. Use o registro manual.')
+  if (hasImages && !status.photo) throw new VisionError('Esta visualização não aceita imagens para a IA. Cole os dados como texto ou use o registro manual.')
+  let answer: any
+  try {
+    answer = await sample.json(healthPrompt(hasImages, text, today), { ...(hasImages ? { images: images.slice(0, 4).map((i) => toBlob(i.data, i.mediaType || 'image/jpeg')) } : {}), modelTier: 'default', cache: false })
+  } catch (e: any) {
+    const code = e?.code
+    if (code === 'not_granted') throw new VisionError('O uso da IA não foi autorizado. Toque de novo e aceite o pedido, ou use o registro manual.')
+    if (code === 'rate_limited') throw new VisionError('O limite de uso do Claude foi atingido por agora. Aguarde alguns minutos e tente de novo, ou use o registro manual.')
+    if (code === 'invalid_json') throw new VisionError('A IA não devolveu uma resposta utilizável. Tente capturas mais nítidas, uma tela por imagem.')
+    throw new VisionError('Não foi possível falar com a IA agora. Tente de novo ou use o registro manual.')
+  }
+  return parseHealthAnswer(answer, today)
+}

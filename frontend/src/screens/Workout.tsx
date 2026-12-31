@@ -84,6 +84,8 @@ export default function Workout({ workout, protocol, onExit }: { workout: Workou
   }, [workout, protocol])
   const [draft, setDraft] = useState<Draft>(initial)
   const [now, setNow] = useState(Date.now())
+  const [ready, setReady] = useState<{ score: number; band: string; advice: string } | null>(null)
+  useEffect(() => { api(`/health/overview?date=${today()}`).then((o) => setReady(o.readiness)).catch(() => {}) }, [])
   const [exec, setExec] = useState<{ item: number; set: number; startedAt: number } | null>(null)
   const [rest, setRest] = useState<{ until: number; total: number; fired: boolean } | null>(null)
   const [swapFor, setSwapFor] = useState<number | null>(null)
@@ -203,6 +205,9 @@ export default function Workout({ workout, protocol, onExit }: { workout: Workou
         <Notice>
           <strong>Semana {protocol.week}, {protocol.phase.label.toLowerCase()}.</strong> {protocol.phase.guidance}
         </Notice>
+        {ready && (ready.band === 'MODERADA' || ready.band === 'BAIXA') && (
+          <Notice tone="warn"><strong>Prontidão de hoje: {ready.score}.</strong> {ready.advice}</Notice>
+        )}
         <Card className="py-3!">
           <button className="w-full flex justify-between items-center text-left" onClick={() => setShowWarmup(!showWarmup)} aria-expanded={showWarmup}>
             <span className="font-medium">Aquecimento e mobilidade</span><span className="text-steel">{showWarmup ? 'Ocultar' : 'Ver'}</span>

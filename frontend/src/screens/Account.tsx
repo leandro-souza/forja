@@ -55,7 +55,7 @@ export default function Account({ profile, onChanged }: { profile: Profile | nul
     setBusy(true)
     try {
       const r = await api('/backup/restore', { method: 'POST', body: pending })
-      setMessage({ tone: 'good', text: `Cópia restaurada: ${r.sessions} treinos, ${r.sets} séries e ${r.meals} refeições.` })
+      setMessage({ tone: 'good', text: `Cópia restaurada: ${r.sessions} treinos, ${r.sets} séries, ${r.meals} refeições e ${r.health} dias de sono e saúde.` })
       setFormKey((k) => k + 1)
       onChanged()
     } catch (e: any) {
@@ -91,7 +91,7 @@ export default function Account({ profile, onChanged }: { profile: Profile | nul
 
         <Card>
           <h2 className="text-2xl mb-2">Cópia de segurança</h2>
-          <p className="text-sm text-chalk/90 mb-3">Baixe um arquivo com todos os seus dados: avaliação, medidas, protocolos, treinos e refeições. Faça isso ao fim de cada protocolo. Cópias baixadas da versão anterior do Forja também podem ser restauradas aqui.</p>
+          <p className="text-sm text-chalk/90 mb-3">Baixe um arquivo com todos os seus dados: avaliação, medidas, protocolos, treinos, refeições, sono e saúde. Faça isso ao fim de cada protocolo. Cópias baixadas da versão anterior do Forja também podem ser restauradas aqui.</p>
           <div className="flex gap-2">
             <Button kind="quiet" className="flex-1" onClick={exportData}>Baixar cópia</Button>
             <Button kind="quiet" className="flex-1" onClick={() => file.current?.click()}>Restaurar cópia</Button>

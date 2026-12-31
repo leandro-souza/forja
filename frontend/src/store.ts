@@ -4,12 +4,14 @@
 import type { Report } from './core/analysis'
 import type { FoodItem } from './core/diary'
 import type { ProtocolPlan } from './core/engine'
+import type { HealthDay } from './core/recovery'
 
 export interface StoredProfile {
   name?: string; birthDate?: string | null; sex?: string; heightCm?: number | null; weightKg?: number | null; goal?: string; trainingDays?: number
   trainingStart?: string; trainingEnd?: string; jobActivity?: string; monthsOff?: number | null; backPain?: boolean; kneePain?: boolean
   machinesOnly?: boolean; lactoseIntolerant?: boolean; restrictions?: string; surgeries?: string; medications?: string; conditions?: string
   sleepHours?: number | null; gym?: string; parqAlert?: boolean; notes?: string; kcalAdjust?: number; updatedAt?: string
+  sleepGoalMin?: number | null; wakeTime?: string | null
 }
 export interface StoredMeasurement {
   id: number; date: string; weightKg?: number | null; bodyFatPct?: number | null; chest?: number | null; shoulders?: number | null
@@ -25,9 +27,9 @@ export interface StoredMeal {
   id: number; date: string; mealName: string; mealTime: string | null; source: string | null; thumb: string | null; note: string | null
   items: FoodItem[]; createdAt: string
 }
-export interface Data { profile: StoredProfile | null; measurements: StoredMeasurement[]; protocols: StoredProtocol[]; sessions: StoredSession[]; meals: StoredMeal[] }
-export type ListName = 'measurements' | 'protocols' | 'sessions' | 'meals'
-export const LISTS: ListName[] = ['measurements', 'protocols', 'sessions', 'meals']
+export interface Data { profile: StoredProfile | null; measurements: StoredMeasurement[]; protocols: StoredProtocol[]; sessions: StoredSession[]; meals: StoredMeal[]; health: HealthDay[] }
+export type ListName = 'measurements' | 'protocols' | 'sessions' | 'meals' | 'health'
+export const LISTS: ListName[] = ['measurements', 'protocols', 'sessions', 'meals', 'health']
 
 export class StoreError extends Error {}
 
@@ -37,7 +39,7 @@ const SAVE_FAILED = 'Não foi possível salvar agora. Confira a internet e tente
 
 let db: any = null
 let mode: 'cloud' | 'local' | null = null
-const data: Data = { profile: null, measurements: [], protocols: [], sessions: [], meals: [] }
+const data: Data = { profile: null, measurements: [], protocols: [], sessions: [], meals: [], health: [] }
 let lastId = 0
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
@@ -63,7 +65,7 @@ function saveLocal() {
 }
 
 function noteIds() {
-  for (const list of LISTS) for (const row of data[list]) lastId = Math.max(lastId, row.id)
+  for (const list of LISTS) if (list !== 'health') for (const row of data[list]) lastId = Math.max(lastId, row.id)
 }
 
 /** Carrega tudo para a memória. Pode ser chamado de novo após uma falha. */
@@ -73,7 +75,7 @@ export async function boot(): Promise<void> {
     mode = 'local'
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null')
-      if (saved) Object.assign(data, { profile: saved.profile ?? null, measurements: saved.measurements ?? [], protocols: saved.protocols ?? [], sessions: saved.sessions ?? [], meals: saved.meals ?? [] })
+      if (saved) Object.assign(data, { profile: saved.profile ?? null, measurements: saved.measurements ?? [], protocols: saved.protocols ?? [], sessions: saved.sessions ?? [], meals: saved.meals ?? [], health: saved.health ?? [] })
     } catch { /* sem dados locais */ }
     noteIds()
   }

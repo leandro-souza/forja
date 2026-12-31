@@ -94,10 +94,10 @@ with sync_playwright() as p:
     d=db(page); check('medida gravada e peso do perfil atualizado', count(d,'measurements')>=1 and d['profile/main']['weightKg']==86.4, str(d['profile/main']['weightKg']))
     page.wait_for_timeout(400); page.screenshot(path='s11-evolucao.png', full_page=True)
     # E. cópia de segurança
-    page.locator('nav').get_by_role('button', name='Perfil', exact=True).click(); page.wait_for_selector('text=Cópia de segurança')
+    page.get_by_role('button', name='Perfil', exact=True).click(); page.wait_for_selector('text=Cópia de segurança')
     page.get_by_role('button', name='Baixar cópia').click(); page.wait_for_selector('text=Cópia de segurança salva')
     dl=page.evaluate('window.__calls.downloads'); bk=json.loads(dl[0]['data'])
-    check('cópia baixada pelo aplicativo', dl[0]['filename'].startswith('forja-backup-') and bk['format']=='forja-2' and len(bk['sessions'])==1 and len(bk['meals'])==1)
+    check('cópia baixada pelo aplicativo', dl[0]['filename'].startswith('forja-backup-') and bk['format']=='forja-2' and len(bk['sessions'])==1 and len(bk['meals'])==1 and 'health' in bk)
     open('/tmp/e2e/new-backup.json','w').write(dl[0]['data'])
     # restaura cópia do servidor antigo
     page.locator('input[type=file]').set_input_files('/tmp/e2e/old-backup.json')
@@ -115,7 +115,7 @@ with sync_playwright() as p:
     check('abre direto na aba do hash', page.locator('nav button[aria-current=page]').inner_text().strip()=='Evolução')
     page.locator('nav').get_by_role('button', name='Treino', exact=True).click(); page.wait_for_selector('text=Semana'); page.wait_for_timeout(300); page.screenshot(path='s14-treino-sem4.png')
     # restaura a cópia nova por cima
-    page.locator('nav').get_by_role('button', name='Perfil', exact=True).click()
+    page.get_by_role('button', name='Perfil', exact=True).click()
     page.locator('input[type=file]').set_input_files('/tmp/e2e/new-backup.json')
     page.wait_for_selector('text=Restaurar substitui'); page.get_by_role('dialog').get_by_role('button', name='Restaurar').click()
     page.wait_for_selector('text=Cópia restaurada', timeout=30000); d=db(page)

@@ -5,9 +5,10 @@ import { Exercise, exercise, groupLabel, knownExercise, ofGroup } from './core/c
 import { dayView, FoodItem, fromPlan, Logged, totals } from './core/diary'
 import { Context, FOCUS_OPTIONS, generate, PHASES, PhaseCode, PlanItem, prescribe, ProtocolPlan } from './core/engine'
 import { addDaysIso, foodCatalog, menu, NutritionInput, shopping, supplements, targets } from './core/nutrition'
+import { dayId, HealthDay, mergeDay, overview } from './core/recovery'
 import * as store from './store'
 import type { Data, StoredMeal, StoredMeasurement, StoredProfile, StoredProtocol, StoredSession, StoredSet } from './store'
-import { analyzeMeal, VisionError, visionStatus } from './vision'
+import { analyzeHealth, analyzeMeal, VisionError, visionStatus } from './vision'
 
 export class ApiError extends Error {
   status: number
@@ -228,7 +229,7 @@ async function addMeasurement(input: any) {
 
 function backup() {
   const d = store.get()
-  return { format: 'forja-2', exportedAt: new Date().toISOString(), profile: d.profile, measurements: measurementsSorted(), protocols: protocolsSorted(), sessions: sessionsById(), meals: [...d.meals].sort((a, b) => a.id - b.id) }
+  return { format: 'forja-2', exportedAt: new Date().toISOString(), profile: d.profile, measurements: measurementsSorted(), protocols: protocolsSorted(), sessions: sessionsById(), meals: [...d.meals].sort((a, b) => a.id - b.id), health: [...d.health].sort((a, b) => a.id - b.id) }
 }
 
 const INVALID_BACKUP = 'Este arquivo não é uma cópia de segurança do Forja.'
@@ -290,16 +291,19 @@ export function readBackup(b: any): Data {
       note: notBlank(m.note) ? String(m.note) : null, items: cleanItems(items), createdAt: typeof m.createdAt === 'string' ? m.createdAt : new Date().toISOString(),
     }
   })
+  const health: HealthDay[] = []
+  for (const h of list(b.health)) if (isDate(h.date) && !health.some((x) => x.date === h.date)) health.push(mergeDay(null, { ...h, sleep: h.sleep ?? null }, 'copia'))
+  health.forEach((h, i) => { const src = list(b.health).find((x) => x.date === h.date); h.sources = Array.isArray(src?.sources) ? src.sources.filter((x: unknown) => typeof x === 'string').slice(0, 6) : h.sources; if (typeof src?.updatedAt === 'string') h.updatedAt = src.updatedAt; health[i] = h })
   for (const rows of [measurements, protocols, sessions, meals] as { id: number }[][]) {
     if (new Set(rows.map((r) => r.id)).size !== rows.length) throw new ApiError(400, INVALID_BACKUP)
   }
-  return { profile, measurements, protocols, sessions, meals }
+  return { profile, measurements, protocols, sessions, meals, health }
 }
 
 async function restore(b: any) {
   const next = readBackup(b)
   await store.replaceAll(next)
-  return { sessions: next.sessions.length, sets: next.sessions.reduce((a, s) => a + s.sets.length, 0), meals: next.meals.length }
+  return { sessions: next.sessions.length, sets: next.sessions.reduce((a, s) => a + s.sets.length, 0), meals: next.meals.length, health: next.health.length }
 }
 
 // ---------- Nutrição e diário alimentar ----------
@@ -415,6 +419,48 @@ async function analyze_(req: any) {
   }
 }
 
+// ---------- Sono e saúde ----------
+
+const DEFAULT_SLEEP_GOAL = 480
+
+function healthOverview(date: string) {
+  const p = store.get().profile
+  let bmr: number | null = null, maintenance: number | null = null
+  try { const t = targets(nutritionInput(false)); bmr = t.bmr; maintenance = t.maintenance } catch { /* sem avaliação: a visão geral funciona sem o gasto */ }
+  return overview({ days: store.get().health, date, goalMin: p?.sleepGoalMin ?? DEFAULT_SLEEP_GOAL, trainingStart: time(p?.trainingStart, '07:00'), wakeTime: p?.wakeTime ?? null, bmr, maintenance })
+}
+
+async function saveHealthDays(patches: any[], source: string, date: string) {
+  const valid = (Array.isArray(patches) ? patches : []).filter((d) => d && isDate(d.date) && d.date <= todayIso())
+  if (!valid.length) throw new ApiError(400, 'Nenhum dado válido para salvar.')
+  for (const patch of valid.slice(0, 60)) {
+    const old = store.get().health.find((h) => h.date === patch.date) ?? null
+    await store.put('health', mergeDay(old, patch, source))
+  }
+  return healthOverview(date)
+}
+
+async function saveHealthSettings(body: any, date: string) {
+  const p = store.get().profile
+  if (!p) throw new ApiError(404, 'Preencha a avaliação inicial primeiro.')
+  const goal = Number(body?.sleepGoalMin)
+  const next = { ...p }
+  if (Number.isFinite(goal) && goal >= 360 && goal <= 600) next.sleepGoalMin = Math.round(goal / 15) * 15
+  if (body?.wakeTime === null || body?.wakeTime === '') next.wakeTime = null
+  else if (typeof body?.wakeTime === 'string' && /^\d{2}:\d{2}$/.test(body.wakeTime)) next.wakeTime = body.wakeTime
+  await store.saveProfile(next)
+  return healthOverview(date)
+}
+
+async function analyzeHealth_(req: any) {
+  const images = (Array.isArray(req?.images) ? req.images : []).filter((i: any) => typeof i?.data === 'string' && i.data.length <= MAX_IMAGE_CHARS)
+  try {
+    return await analyzeHealth(images, req?.text, todayIso())
+  } catch (e: any) {
+    throw new ApiError(e instanceof VisionError ? 502 : 500, e instanceof VisionError ? e.message : 'Não foi possível ler os dados agora. Tente de novo ou use o registro manual.')
+  }
+}
+
 // ---------- Roteador ----------
 
 export async function localApi(path: string, method: string, body: any): Promise<any> {
@@ -457,6 +503,12 @@ export async function localApi(path: string, method: string, body: any): Promise
       case 'POST /food/analyze': return await analyze_(body)
       case 'POST /food/logs': return await logMeal(body)
       case 'POST /food/logs/planned': return await logPlanned(body)
+      case 'GET /health/overview': return healthOverview(date)
+      case 'PUT /health/day': return await saveHealthDays([body], 'manual', date)
+      case 'POST /health/import': return await saveHealthDays(body?.days, typeof body?.source === 'string' ? body.source : 'importado', date)
+      case 'DELETE /health/day': { const target = query.get('day'); if (isDate(target)) await store.remove('health', dayId(target)); return healthOverview(date) }
+      case 'PUT /health/settings': return await saveHealthSettings(body, date)
+      case 'POST /health/analyze': return await analyzeHealth_(body)
     }
   } catch (e: any) {
     if (e instanceof ApiError) throw e

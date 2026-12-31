@@ -21,7 +21,7 @@ with sync_playwright() as p:
         pg=c.new_page(); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None); pg.on('pageerror', lambda e: errs.append(str(e))); return c,pg
     # 1. no aplicativo do Claude para computador: oferta de instalação no Perfil
     c,pg=ctx_with(INSTALL, 460, 900); onboard(pg)
-    pg.locator('nav').get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Forja no computador')
+    pg.get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Forja no computador')
     pg.get_by_text('Forja no computador').scroll_into_view_if_needed(); pg.wait_for_timeout(300); pg.screenshot(path='d1-instalar.png')
     pg.get_by_role('button', name='Instalar como aplicativo').click(); pg.wait_for_selector('text=Instalação iniciada')
     print('pedido de instalação:', pg.evaluate('window.__d.req'), '| ícone aplicado fora da janela do app:', pg.evaluate('window.__d.icon'))
@@ -30,11 +30,11 @@ with sync_playwright() as p:
     for plat in ('darwin','win32'):
         c,pg=ctx_with(APPWIN % plat, 460, 900); onboard(pg); pg.wait_for_timeout(500)
         d=pg.evaluate('window.__d'); raw=base64.b64decode(d['icon'].split(',')[1]); open(f'd-icone-{plat}.png','wb').write(raw)
-        pg.locator('nav').get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Cópia de segurança')
+        pg.get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Cópia de segurança')
         print(plat, 'ícone', len(raw), 'bytes | janela', json.dumps(d['opts']), '| cartão de instalação dentro do app:', pg.get_by_text('Forja no computador').count())
         c.close()
     # 3. celular (sem desktop): nada aparece
     c=b.new_context(viewport={'width':390,'height':844}); c.add_init_script(path='/tmp/e2e/mock.js'); pg=c.new_page(); onboard(pg)
-    pg.locator('nav').get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Cópia de segurança'); pg.wait_for_timeout(400)
+    pg.get_by_role('button', name='Perfil', exact=True).click(); pg.wait_for_selector('text=Cópia de segurança'); pg.wait_for_timeout(400)
     print('celular: cartão de instalação', pg.get_by_text('Forja no computador').count(), '| ERRS', errs)
     b.close()

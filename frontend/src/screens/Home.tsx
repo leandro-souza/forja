@@ -1,5 +1,8 @@
 import { api, fmtDate, fmtNum, Measurement, session, today, TrainView } from '../api'
 import { setPendingPhoto } from '../capture'
+import type { Overview } from '../core/recovery'
+import { fmtDuration } from '../core/recovery'
+import { Ring } from './Health'
 import { Button, Card, Loading, LoadError, Meter, PageTitle, useLoad } from '../ui'
 
 export default function Home({ go }: { go: (tab: any) => void }) {
@@ -8,6 +11,7 @@ export default function Home({ go }: { go: (tab: any) => void }) {
   const measures = useLoad<Measurement[]>(() => api('/measurements'))
   const food = useLoad<any>(() => api(`/food/day?date=${today()}`))
   const foodStatus = useLoad<any>(() => api('/food/status'))
+  const health = useLoad<Overview>(() => api(`/health/overview?date=${today()}`))
 
   if (train.loading && !train.data) return <Loading />
   if (train.error || !train.data) return <LoadError message={train.error || 'Não foi possível carregar.'} onRetry={train.reload} />
@@ -49,6 +53,21 @@ export default function Home({ go }: { go: (tab: any) => void }) {
             {trainedToday ? 'Ver o próximo treino' : 'Começar o treino'}
           </Button>
         </Card>
+
+        {health.data && (
+          <Card>
+            <button className="w-full text-left flex items-center gap-4" onClick={() => go('saude')}>
+              {health.data.readiness
+                ? <Ring score={health.data.readiness.score} size={72} label="Prontidão" color={health.data.readiness.score >= 60 ? '#3dd6b0' : health.data.readiness.score >= 40 ? '#ffb020' : '#ff7a66'} />
+                : <span className="size-[72px] shrink-0 grid place-items-center rounded-full border-[6px] border-rail num text-2xl text-steel">?</span>}
+              <span className="min-w-0">
+                <span className="block text-sm text-steel">Prontidão de hoje</span>
+                <span className="block font-display font-semibold text-2xl leading-tight">{health.data.readiness ? health.data.readiness.title : 'Faça o check-in de hoje'}</span>
+                <span className="block text-sm text-steel">{health.data.lastNight ? `Sono: ${fmtDuration(health.data.lastNight.minutes)} · pontuação ${health.data.lastNight.score}` : 'Toque para registrar o sono e como você acordou'}</span>
+              </span>
+            </button>
+          </Card>
+        )}
 
         {menu.data && (
           <Card>
