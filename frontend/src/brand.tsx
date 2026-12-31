@@ -1,7 +1,7 @@
 // Marca do Forja: um F forjado de uma barra só e o bloco verde, a carga que entra por último.
 // A geometria vem de brand/build.py; ao mudar o desenho lá, copie o caminho para cá.
-const F_PATH = 'M0 16A16 16 0 0 1 16 0L224 0A16 16 0 0 1 240 16L240 56A16 16 0 0 1 224 72L80 72A8 8 0 0 0 72 80L72 100A8 8 0 0 0 80 108L176 108A16 16 0 0 1 192 124L192 164A16 16 0 0 1 176 180L80 180A8 8 0 0 0 72 188L72 272A16 16 0 0 1 56 288L16 288A16 16 0 0 1 0 272Z'
-const BLOCK = { x: 108, y: 216, width: 132, height: 72, rx: 16 }
+export const F_PATH = 'M0 16A16 16 0 0 1 16 0L224 0A16 16 0 0 1 240 16L240 56A16 16 0 0 1 224 72L80 72A8 8 0 0 0 72 80L72 100A8 8 0 0 0 80 108L176 108A16 16 0 0 1 192 124L192 164A16 16 0 0 1 176 180L80 180A8 8 0 0 0 72 188L72 272A16 16 0 0 1 56 288L16 288A16 16 0 0 1 0 272Z'
+export const BLOCK = { x: 108, y: 216, width: 132, height: 72, rx: 16 }
 const RATIO = 240 / 288
 
 /** Símbolo sem fundo. `mono` desenha tudo na cor do texto ao redor. */
