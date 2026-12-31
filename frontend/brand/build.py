@@ -38,9 +38,12 @@ def shapes(f=AMBER, block=MINT):
 def mark(f=AMBER, block=MINT):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Forja">{shapes(f, block)}</svg>\n'
 
-def icon(size=512, radius=116):
+def icon(radius=116, px=None):
+    """Ícone no quadro de 512 unidades. `radius` 0 dá o quadrado cheio; `px` fixa o tamanho de saída."""
+    size = 512
     ox, oy = (size - W) / 2, (size - H) / 2
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="Forja">'
+    dims = f' width="{px}" height="{px}"' if px else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"{dims} role="img" aria-label="Forja">'
             f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3050"/><stop offset="1" stop-color="{INK}"/></linearGradient></defs>'
             f'<rect width="{size}" height="{size}" rx="{radius}" fill="url(#g)"/><g transform="translate({ox:g} {oy:g})">{shapes()}</g></svg>\n')
 
@@ -75,11 +78,13 @@ with sync_playwright() as p:
         tmp = os.path.join(HERE, '_tmp.html'); write(tmp, '<!doctype html><meta charset="utf-8">' + html)
         page.goto('file://' + tmp); page.wait_for_timeout(300); page.evaluate('document.fonts.ready')
         page.screenshot(path=out, omit_background=transparent); page.close(); os.remove(tmp)
-    shot(f'<style>*{{margin:0}}body{{background:transparent}}</style>{icon(192, 0).replace("<svg ", "<svg width=192 height=192 ")}', 192, 192, os.path.join(PUBLIC, 'icon-192.png'))
+    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{icon(0, 192)}', 192, 192, os.path.join(PUBLIC, 'icon-192.png'))
+    # Ícone que o iPhone usa em "Adicionar à Tela de Início": quadrado cheio, sem transparência (o sistema arredonda os cantos)
+    shot(f'<style>*{{margin:0}}svg{{display:block}}</style>{icon(0, 180)}', 180, 180, os.path.join(PUBLIC, 'apple-touch-icon.png'))
     shot(thumb, 1200, 630, os.path.join(PUBLIC, 'thumb.png'))
     if '--sheet' in sys.argv:
         before = sys.argv[sys.argv.index('--sheet') + 1]
-        ic = lambda s: icon().replace('<svg ', f'<svg width={s} height={s} ')
+        ic = lambda s: icon(px=s)
         sw = lambda c, n: f'<div style="flex:1"><div style="height:64px;border-radius:14px;background:{c};border:1px solid #2e4566"></div><div style="font-size:19px;margin-top:8px">{n}</div><div style="font-size:16px;color:{STEEL}">{c}</div></div>'
         sheet = f'''<style>{CSS}body{{width:1080px;padding:56px}}h2{{font-family:"BC";font-weight:700;font-size:30px;color:{STEEL};margin:44px 0 18px}}h2:first-child{{margin-top:0}}
 .card{{background:{DECK};border-radius:24px;padding:36px}}.row{{display:flex;gap:28px;align-items:center}}.cap{{font-size:19px;color:{STEEL};margin-top:12px;text-align:center}}</style>
